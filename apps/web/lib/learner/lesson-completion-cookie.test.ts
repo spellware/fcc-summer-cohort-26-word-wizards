@@ -133,6 +133,52 @@ describe("the size limit", () => {
     expect(split).not.toHaveBeenCalled();
   });
 
+  describe("a value measured in bytes, not characters", () => {
+    const encode = (value: string) => new TextEncoder().encode(value).length;
+
+    it("rejects a multibyte value that is short in characters but over the limit in bytes", () => {
+      // 2,016 characters, but 4,015 bytes.
+      const raw = `v1:${"é".repeat(1999)},animal-sounds`;
+
+      expect(raw.length).toBeLessThan(MAX_COOKIE_VALUE_BYTES);
+      expect(encode(raw)).toBeGreaterThan(MAX_COOKIE_VALUE_BYTES);
+      expect(parseCompletedLessonIds(raw)).toEqual([]);
+    });
+
+    it("rejects astral characters, which are two characters but four bytes", () => {
+      const raw = `v1:${"😀".repeat(900)},animal-sounds`;
+
+      expect(raw.length).toBeLessThan(MAX_COOKIE_VALUE_BYTES);
+      expect(encode(raw)).toBeGreaterThan(MAX_COOKIE_VALUE_BYTES);
+      expect(parseCompletedLessonIds(raw)).toEqual([]);
+    });
+
+    it("accepts a multibyte value of exactly the limit in bytes, keeping only the valid ids", () => {
+      const ids = lessonIdsForValueOfLength(MAX_COOKIE_VALUE_BYTES - 3);
+      const raw = `${serializeCompletedLessonIds(ids)},é`;
+
+      expect(encode(raw)).toBe(MAX_COOKIE_VALUE_BYTES);
+      expect(raw.length).toBe(MAX_COOKIE_VALUE_BYTES - 1);
+      expect(parseCompletedLessonIds(raw)).toEqual(ids);
+    });
+
+    it("rejects a value one byte over the limit even when its length in characters is exactly the limit", () => {
+      const ids = lessonIdsForValueOfLength(MAX_COOKIE_VALUE_BYTES - 3);
+      const raw = `${serializeCompletedLessonIds(ids)},éa`;
+
+      expect(raw.length).toBe(MAX_COOKIE_VALUE_BYTES);
+      expect(encode(raw)).toBe(MAX_COOKIE_VALUE_BYTES + 1);
+      expect(parseCompletedLessonIds(raw)).toEqual([]);
+    });
+
+    it("refuses an over-limit multibyte value without splitting it", () => {
+      const split = vi.spyOn(String.prototype, "split");
+
+      expect(parseCompletedLessonIds(`v1:${"é".repeat(1999)},animal-sounds`)).toEqual([]);
+      expect(split).not.toHaveBeenCalled();
+    });
+  });
+
   it("does not drop lessons from a list that fits", () => {
     const ids = Array.from({ length: 300 }, (_, index) => `l${index.toString(36).padStart(3, "0")}`);
 

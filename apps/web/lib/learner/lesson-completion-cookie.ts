@@ -39,12 +39,11 @@ export function lessonCompletionCookieName(learnerId: string): string | null {
 /**
  * Reads a cookie value. Anything malformed is ignored rather than trusted.
  *
- * A value over the size limit is rejected before it is split, so an oversized or crafted value costs almost nothing
- * to refuse. It is rejected whole, never truncated.
+ * A value over the size limit is rejected before it is split into ids, so an oversized or crafted value costs almost
+ * nothing to refuse. It is rejected whole, never truncated. The limit is in UTF-8 bytes, as browsers count it.
  */
 export function parseCompletedLessonIds(raw: string | undefined): string[] {
-  // A string's length is never more than its size in bytes, so this never rejects a value that fits.
-  if (!raw || raw.length > MAX_COOKIE_VALUE_BYTES || !raw.startsWith(FORMAT_PREFIX)) {
+  if (!raw?.startsWith(FORMAT_PREFIX) || exceedsCookieLimit(raw)) {
     return [];
   }
 
@@ -55,7 +54,18 @@ export function serializeCompletedLessonIds(ids: Iterable<string>): string {
   return `${FORMAT_PREFIX}${[...new Set(ids)].filter(isLessonId).join(",")}`;
 }
 
+/**
+ * Whether a value is over the size limit, measured in UTF-8 bytes.
+ *
+ * A string's length in characters is never more than its size in bytes, so a string longer than the limit is
+ * over it without being encoded. That keeps a huge value from being copied just to be refused. Anything shorter has
+ * its exact byte size counted, because multibyte characters make it larger than its length suggests.
+ */
+function exceedsCookieLimit(value: string): boolean {
+  return value.length > MAX_COOKIE_VALUE_BYTES || new TextEncoder().encode(value).length > MAX_COOKIE_VALUE_BYTES;
+}
+
 /** Whether a serialized value is small enough to be written to, and read back from, a cookie. */
 export function fitsInCookie(value: string): boolean {
-  return new TextEncoder().encode(value).length <= MAX_COOKIE_VALUE_BYTES;
+  return !exceedsCookieLimit(value);
 }
