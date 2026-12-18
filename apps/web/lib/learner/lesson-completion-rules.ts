@@ -10,22 +10,27 @@
  */
 export type SkipReason = "unavailable" | "check_failed";
 
-export type SkippedExercises = Record<SkipReason, number>;
+/** What happened to the exercises of a lesson the learner reached the end of. */
+export type ExerciseOutcomes = Record<SkipReason, number> & {
+  /** Exercises the learner answered correctly. */
+  passed: number;
+};
 
-export const NO_SKIPS: SkippedExercises = { check_failed: 0, unavailable: 0 };
-
-export function totalSkipped(skipped: SkippedExercises): number {
-  return skipped.unavailable + skipped.check_failed;
-}
+export const NO_OUTCOMES: ExerciseOutcomes = { check_failed: 0, passed: 0, unavailable: 0 };
 
 /**
  * Whether a finished lesson is recorded as completed. This is the only place that decides it.
  *
- * Neither #64 nor #70 says what skipped exercises mean for completion, so this is a product decision that has not been
- * confirmed. Until it is, any skipped exercise, whatever the reason, stops the lesson being recorded: a wrong
- * completion cannot be undone, while a missing one is fixed by replaying. To treat the reasons differently, change
- * this function and its tests; the player and the completion screen follow it.
+ * The rule was decided in review of the #70 pull request; the issue itself does not say what skipped exercises mean.
+ *
+ * - An exercise that was not available does not stop the lesson being completed. The learner never saw it, so it is
+ *   not held against them.
+ * - An exercise skipped because checking failed does. The learner chose to move on without a checked answer.
+ * - At least one exercise must have been answered correctly, so a lesson in which nothing could be answered is never
+ *   recorded as completed.
+ *
+ * To change the rule, change this function and its tests; the player and the completion screen follow it.
  */
-export function isLessonCompleted(skipped: SkippedExercises): boolean {
-  return totalSkipped(skipped) === 0;
+export function isLessonCompleted(outcomes: ExerciseOutcomes): boolean {
+  return outcomes.passed >= 1 && outcomes.check_failed === 0;
 }

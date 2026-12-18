@@ -10,9 +10,9 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import type { LessonType } from "@/lib/catalogue/types";
 import { completeLesson } from "@/lib/learner/actions";
 import {
+  type ExerciseOutcomes,
   isLessonCompleted,
-  NO_SKIPS,
-  type SkippedExercises,
+  NO_OUTCOMES,
   type SkipReason,
 } from "@/lib/learner/lesson-completion-rules";
 import { checkExercise } from "@/lib/learning/actions";
@@ -48,19 +48,30 @@ function ExitLink({
   );
 }
 
-/** What happened to the exercises that were not answered, in words, for the end-of-lesson screen. */
-function describeSkips(skipped: SkippedExercises): string {
-  const sentences = ["You reached the end of this lesson."];
+function describeUnavailable(count: number): string {
+  return `${count} ${count === 1 ? "exercise was" : "exercises were"} not available.`;
+}
 
-  if (skipped.unavailable > 0) {
-    sentences.push(
-      `${skipped.unavailable} ${skipped.unavailable === 1 ? "exercise was" : "exercises were"} not available.`,
-    );
+/** What happened in the lesson, in words, for the end-of-lesson screen. It never claims more than was done. */
+function describeOutcome(outcomes: ExerciseOutcomes, total: number): string {
+  if (isLessonCompleted(outcomes)) {
+    if (outcomes.passed === total) {
+      return `You completed all ${total} ${total === 1 ? "exercise" : "exercises"} in this lesson.`;
+    }
+
+    // Completed, but some exercises could not be shown, so not every exercise was done.
+    return `You completed ${outcomes.passed} of ${total} exercises. ${describeUnavailable(outcomes.unavailable)}`;
   }
 
-  if (skipped.check_failed > 0) {
+  const sentences = ["You reached the end of this lesson."];
+
+  if (outcomes.unavailable > 0) {
+    sentences.push(describeUnavailable(outcomes.unavailable));
+  }
+
+  if (outcomes.check_failed > 0) {
     sentences.push(
-      `You skipped ${skipped.check_failed} ${skipped.check_failed === 1 ? "exercise" : "exercises"} because checking failed.`,
+      `You skipped ${outcomes.check_failed} ${outcomes.check_failed === 1 ? "exercise" : "exercises"} because checking failed.`,
     );
   }
 
@@ -117,8 +128,8 @@ export function ExercisePlayer({
   const [isChecking, setIsChecking] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   // How many exercises the learner moved past without a correct answer, so the completion state can be honest.
-  const [skipped, setSkipped] = useState<SkippedExercises>(NO_SKIPS);
-  // Whether the finished lesson has been recorded as completed. Only a lesson with no skipped exercises is recorded.
+  const [outcomes, setOutcomes] = useState<ExerciseOutcomes>(NO_OUTCOMES);
+  // Whether the finished lesson has been recorded as completed. Only a lesson the rules count as completed is recorded.
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -168,7 +179,7 @@ export function ExercisePlayer({
   }
 
   const total = exercises.length;
-  const lessonCompleted = isLessonCompleted(skipped);
+  const lessonCompleted = isLessonCompleted(outcomes);
   const lessonLabel = `${lessonType === "lab" ? "Lab" : "Tutorial"} · ${lessonTitle}`;
 
   if (total === 0) {
@@ -206,11 +217,7 @@ export function ExercisePlayer({
           </h2>
         </CardHeader>
         <CardContent className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            {lessonCompleted
-              ? `You completed all ${total} ${total === 1 ? "exercise" : "exercises"} in this lesson.`
-              : describeSkips(skipped)}
-          </p>
+          <p className="text-sm text-muted-foreground">{describeOutcome(outcomes, total)}</p>
           <p aria-live="polite" className="text-sm font-medium" role="status">
             {saveState === "saving" ? "Saving your progress…" : null}
             {saveState === "saved" ? "Progress saved." : null}
@@ -230,7 +237,7 @@ export function ExercisePlayer({
               key="replay"
               onClick={() => {
                 resetExerciseState();
-                setSkipped(NO_SKIPS);
+                setOutcomes(NO_OUTCOMES);
                 setSaveState("idle");
                 setPosition(0);
               }}
@@ -275,13 +282,16 @@ export function ExercisePlayer({
   }
 
   function advance(reason: SkipReason | null) {
-    const afterThis = reason ? { ...skipped, [reason]: skipped[reason] + 1 } : skipped;
+    // Moving on without a reason means the learner answered correctly.
+    const afterThis = reason
+      ? { ...outcomes, [reason]: outcomes[reason] + 1 }
+      : { ...outcomes, passed: outcomes.passed + 1 };
 
-    setSkipped(afterThis);
+    setOutcomes(afterThis);
     resetExerciseState();
     setPosition((current) => current + 1);
 
-    // Reaching the end records the lesson as completed, unless the rules say skipped exercises stop that.
+    // Reaching the end records the lesson as completed if the rules say it counts as completed.
     if (isLast && isLessonCompleted(afterThis)) {
       void saveCompletion();
     }

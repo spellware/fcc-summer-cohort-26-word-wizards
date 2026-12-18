@@ -24,26 +24,38 @@ unlock" text. Unlocking is out of scope (see #42).
 
 ## When a lesson counts as completed
 
-A lesson is recorded as completed when the player reaches its end **and no exercise was skipped**.
+A lesson is recorded as completed when the player reaches its end and the rule below is met. The rule lives in one
+function, `isLessonCompleted` in `lib/learner/lesson-completion-rules.ts`, and its tests are the table of cases.
 
-The player has no skip a learner can choose for no reason. There are two ways to move past an exercise, and both exist
-because something went wrong:
+The player has no skip a learner can choose for no reason. There are two ways to move past an exercise without a
+correct answer, and both exist because something went wrong:
 
-| Reason         | What happened                                                                                                                             |
+| Outcome        | What happened                                                                                                                             |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `passed`       | The learner answered correctly                                                                                                            |
 | `unavailable`  | The exercise could not be shown or checked, because its content is missing or inconsistent. The learner never had the chance to answer it |
 | `check_failed` | The learner answered, checking failed, and the learner chose "Skip exercise"                                                              |
 
-The completion screen says which of these happened, and that the lesson is not marked complete.
+**The rule:**
 
-**This rule is not confirmed.** Neither #64 nor #70 mentions skipping. #70 says completing the final exercise completes
-the lesson, and also that incomplete lessons must not appear completed, and those only conflict when something is
-skipped. The default is the conservative one: any skipped exercise, whatever the reason, stops the lesson being recorded,
-because a wrong completion cannot be undone while a missing one is fixed by replaying.
+- An unavailable exercise does **not** stop the lesson being completed. The learner never saw it, so it is not held
+  against them.
+- An exercise skipped because checking failed **does**. The learner moved on without a checked answer.
+- At least one exercise must have been **passed**, so a lesson in which nothing could be answered is never completed.
 
-The rule lives in one function, `isLessonCompleted` in `lib/learner/lesson-completion-rules.ts`, and its tests are the
-table of cases. Treating the two reasons differently, for example not penalising a learner for content that could not
-be shown, is a change to that function and its tests. A decision from the product owner is needed before this is final.
+This was decided in review of the #70 pull request. The issues themselves do not say what skipped exercises mean.
+
+### What the completion screen says
+
+It never claims more than was done:
+
+| Situation                            | Heading and text                                                                                                              |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Every exercise passed                | "Lesson complete": you completed all N exercises                                                                              |
+| Completed, but some were unavailable | "Lesson complete": you completed P of N exercises, and how many were not available                                            |
+| Not completed                        | "End of lesson": what was not available, what was skipped because checking failed, and that the lesson is not marked complete |
+
+Only a completed lesson is recorded.
 
 ## Where it is stored
 
