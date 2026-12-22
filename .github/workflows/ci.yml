@@ -55,6 +55,8 @@ jobs:
           {
             echo "NEXT_PUBLIC_SUPABASE_URL=$(jq -r '.API_URL' "$RUNNER_TEMP/supabase-status.json")"
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(jq -r '.PUBLISHABLE_KEY // .ANON_KEY' "$RUNNER_TEMP/supabase-status.json")"
+            # Server only: the app saves lesson progress with it, because learners cannot write that table themselves.
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(jq -r '.SERVICE_ROLE_KEY // .SECRET_KEY' "$RUNNER_TEMP/supabase-status.json")"
           } > apps/web/.env.local
 
       - name: Install the test browser

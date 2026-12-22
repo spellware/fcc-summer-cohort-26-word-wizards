@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ExercisePlayer } from "@/components/learner/player/exercise-player";
-import { completeLesson } from "@/lib/learner/actions";
+import { completeLesson, startLesson } from "@/lib/learner/actions";
 import { mockExercisePresentations, mockExerciseSolutions } from "@/lib/learning/mock-content";
 import { mockExercises } from "@/lib/learning/mock-data";
 import { getExercisePresentationsByLessonId, getExercisesByLessonId } from "@/lib/learning/service";
@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 // Recording a completion needs a request, so the action is replaced here. Its own tests cover what it does.
-vi.mock("@/lib/learner/actions", () => ({ completeLesson: vi.fn() }));
+vi.mock("@/lib/learner/actions", () => ({ completeLesson: vi.fn(), startLesson: vi.fn() }));
 
 const lessonIds = [...new Set(mockExercises.map((exercise) => exercise.lessonId))];
 
@@ -52,6 +52,7 @@ const isDisabled = (element: HTMLElement) => element.matches(":disabled");
 beforeEach(() => {
   signInAs({ id: "learner-1" });
   vi.mocked(completeLesson).mockResolvedValue({ ok: true });
+  vi.mocked(startLesson).mockResolvedValue({ ok: true });
 });
 
 describe("ExercisePlayer layout", () => {
@@ -436,24 +437,24 @@ describe("ExercisePlayer across the whole mock curriculum", () => {
   });
 });
 
+type User = ReturnType<typeof userEvent.setup>;
+
+async function passFirstAnimalNamesExercise(user: User) {
+  await user.click(screen.getByRole("radio", { name: "Cat" }));
+  await user.click(checkButton());
+  await screen.findByText("Correct");
+  await user.click(screen.getByRole("button", { name: /Next exercise/ }));
+}
+
+async function finishAnimalNames(user: User) {
+  await passFirstAnimalNamesExercise(user);
+  await user.type(screen.getByLabelText("Your answer"), "dog");
+  await user.click(checkButton());
+  await screen.findByText("Correct");
+  await user.click(screen.getByRole("button", { name: /Finish lesson/ }));
+}
+
 describe("ExercisePlayer recording completion", () => {
-  type User = ReturnType<typeof userEvent.setup>;
-
-  async function passFirstAnimalNamesExercise(user: User) {
-    await user.click(screen.getByRole("radio", { name: "Cat" }));
-    await user.click(checkButton());
-    await screen.findByText("Correct");
-    await user.click(screen.getByRole("button", { name: /Next exercise/ }));
-  }
-
-  async function finishAnimalNames(user: User) {
-    await passFirstAnimalNamesExercise(user);
-    await user.type(screen.getByLabelText("Your answer"), "dog");
-    await user.click(checkButton());
-    await screen.findByText("Correct");
-    await user.click(screen.getByRole("button", { name: /Finish lesson/ }));
-  }
-
   it("does not record anything before the last exercise is finished", async () => {
     const user = userEvent.setup();
 
@@ -779,5 +780,48 @@ describe("ExercisePlayer completion policy: the five scenarios from review", () 
       ),
     ).toBeTruthy();
     expect(completeLesson).not.toHaveBeenCalled();
+  });
+});
+
+describe("ExercisePlayer starting a lesson", () => {
+  it("records the start once, for the right lesson, as soon as the lesson opens", async () => {
+    await renderLesson("animal-names");
+
+    await waitFor(() => expect(startLesson).toHaveBeenCalledTimes(1));
+    expect(startLesson).toHaveBeenCalledWith({ lessonId: "animal-names" });
+  });
+
+  it("does not record the start again as the learner moves through the lesson", async () => {
+    const user = userEvent.setup();
+
+    await renderLesson("animal-names");
+    await passFirstAnimalNamesExercise(user);
+
+    expect(startLesson).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not record a start for a lesson with no exercises", () => {
+    render(
+      <ExercisePlayer
+        exercises={[]}
+        exitHref="/theme"
+        exitLabel="Back to lessons"
+        lessonTitle="Empty"
+        lessonType="tutorial"
+        presentations={[]}
+      />,
+    );
+
+    expect(startLesson).not.toHaveBeenCalled();
+  });
+
+  it("carries on normally when the start cannot be recorded", async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(startLesson).mockRejectedValue(new Error("network down"));
+    await renderLesson("animal-names");
+    await finishAnimalNames(user);
+
+    expect(await screen.findByText("Progress saved.")).toBeTruthy();
   });
 });

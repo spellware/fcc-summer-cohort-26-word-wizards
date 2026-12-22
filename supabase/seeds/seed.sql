@@ -72,8 +72,25 @@ VALUES                        (
                               (
                               9, '2026-09-20 21:05:00.72136+00',  '2026-09-20 21:05:00.72136+00',  'Travel',            'travel',            'Build conversation confidence for common travel situations.',                    3, NULL, FALSE, 3, 'draft',     '🧳'      );
 
+-- Lessons used by the learner area. The slugs match the ids in apps/web/lib/catalogue/mock-data.ts, which is how the
+-- mocked catalogue finds a lesson's row in lesson_progress.
+INSERT INTO "public"."lessons" ("id", "created_at", "updated_at", "name", "slug", "description", "display_order", "created_by", "is_deleted", "theme_id", "status")
+VALUES
+  (1, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Animal Names', 'animal-names', 'Learn the names of familiar animals and build your first animal vocabulary set.', 1, NULL, FALSE, 1, 'published'),
+  (2, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Animal Sounds', 'animal-sounds', 'Recognize common animal sounds and connect them with the right words.', 2, NULL, FALSE, 1, 'published'),
+  (3, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Describing Animals', 'describing-animals', 'Use simple words to describe animals by size, appearance, and behavior.', 3, NULL, FALSE, 1, 'published'),
+  (4, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Wild Animals', 'wild-animals', 'Expand your vocabulary with animals you may encounter in the wild.', 4, NULL, FALSE, 1, 'published'),
+  (5, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Food Basics', 'food-basics', 'Learn common words for meals, ingredients, and everyday food choices.', 1, NULL, FALSE, 2, 'published'),
+  (6, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Drinks', 'drinks', 'Build a practical vocabulary for drinks and simple preferences.', 2, NULL, FALSE, 2, 'published'),
+  (7, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Daily Activities', 'daily-activities', 'Talk about common daily activities using simple, useful phrases.', 1, NULL, FALSE, 3, 'published'),
+  (8, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Talking About Routines', 'talking-about-routines', 'Build simple phrases for talking about your routine.', 1, NULL, FALSE, 4, 'published'),
+  (9, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Ordering Food', 'ordering-food', 'Practice useful phrases for ordering food and making simple requests.', 1, NULL, FALSE, 5, 'published'),
+  (10, '2026-09-20 21:10:00+00', '2026-09-20 21:10:00+00', 'Meeting People', 'meeting-people', 'Practice introductions and simple questions when meeting someone new.', 1, NULL, FALSE, 7, 'published');
+
 -- Keep identity sequences ahead of the explicit development fixtures.
 SELECT pg_catalog.setval('"public"."catalogue_id_seq"', 3, true);
 SELECT pg_catalog.setval('"public"."catalogue_display_order_seq"', 3, true);
 SELECT pg_catalog.setval('"public"."themes_id_seq"', 9, true);
 SELECT pg_catalog.setval('"public"."themes_display_order_seq"', 3, true);
+SELECT pg_catalog.setval('"public"."lessons_id_seq"', 10, true);
+SELECT pg_catalog.setval('"public"."lessons_display_order_seq"', 4, true);

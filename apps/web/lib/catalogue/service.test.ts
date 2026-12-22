@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getCompletedLessonIds } from "@/lib/learner/lesson-completion";
+import { getSavedLessonProgress } from "@/lib/learner/lesson-progress";
 
 import { mockLessonProgress, mockLessons } from "./mock-data";
 import {
@@ -12,11 +12,13 @@ import {
   getThemesByCatalogueId,
 } from "./service";
 
-// Completed lessons normally come from the learner's cookie. Here they are set directly.
-vi.mock("@/lib/learner/lesson-completion", () => ({ getCompletedLessonIds: vi.fn() }));
+// Saved progress normally comes from the database. Here it is set directly.
+vi.mock("@/lib/learner/lesson-progress", () => ({ getSavedLessonProgress: vi.fn() }));
 
 function completed(...lessonIds: string[]) {
-  vi.mocked(getCompletedLessonIds).mockResolvedValue(new Set(lessonIds));
+  vi.mocked(getSavedLessonProgress).mockResolvedValue(
+    new Map(lessonIds.map((id) => [id, { attemptCount: 0, progress: 100, status: "completed" as const }])),
+  );
 }
 
 beforeEach(() => {
@@ -39,12 +41,40 @@ describe("getLessonProgress", () => {
     expect(await getLessonProgress("animal-sounds")).toMatchObject({ progress: 100, status: "completed" });
   });
 
-  it("keeps the rest of the seed record for a completed lesson", async () => {
-    completed("animal-sounds");
+  it("shows a lesson the learner has started as in progress, ahead of a not-started seed state", async () => {
+    vi.mocked(getSavedLessonProgress).mockResolvedValue(
+      new Map([["describing-animals", { attemptCount: 0, progress: 0, status: "in_progress" as const }]]),
+    );
 
-    const seed = mockLessonProgress.find((progress) => progress.lessonId === "animal-sounds");
+    expect(await getLessonProgress("describing-animals")).toMatchObject({ progress: 0, status: "in_progress" });
+  });
 
-    expect(await getLessonProgress("animal-sounds")).toMatchObject({ attemptCount: seed?.attemptCount });
+  it("uses the saved record for a lesson that has one, not a mix of it and the seed", async () => {
+    vi.mocked(getSavedLessonProgress).mockResolvedValue(
+      new Map([["animal-sounds", { attemptCount: 3, progress: 100, score: 90, status: "completed" as const }]]),
+    );
+
+    expect(await getLessonProgress("animal-sounds")).toEqual({
+      attemptCount: 3,
+      lessonId: "animal-sounds",
+      progress: 100,
+      score: 90,
+      status: "completed",
+    });
+  });
+
+  it("never shows a lesson as less far along than the seed state", async () => {
+    // animal-names is completed in the seed. Opening it saves "in progress", which must not take that back.
+    vi.mocked(getSavedLessonProgress).mockResolvedValue(
+      new Map([["animal-names", { attemptCount: 0, progress: 0, status: "in_progress" as const }]]),
+    );
+    expect(await getLessonProgress("animal-names")).toMatchObject({ progress: 100, status: "completed" });
+
+    // animal-sounds is 60% in progress in the seed. Starting it saves 0%, which must not lower it.
+    vi.mocked(getSavedLessonProgress).mockResolvedValue(
+      new Map([["animal-sounds", { attemptCount: 0, progress: 0, status: "in_progress" as const }]]),
+    );
+    expect(await getLessonProgress("animal-sounds")).toMatchObject({ progress: 60, status: "in_progress" });
   });
 
   it("does not change any other lesson", async () => {

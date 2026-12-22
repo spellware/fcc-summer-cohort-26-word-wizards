@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockLessons, mockThemes } from "@/lib/catalogue/mock-data";
-import { getCompletedLessonIds } from "@/lib/learner/lesson-completion";
+import { getSavedLessonProgress } from "@/lib/learner/lesson-progress";
 
 import { getCatalogueProgress, getOverallProgress } from "./progress-service";
 
-vi.mock("@/lib/learner/lesson-completion", () => ({ getCompletedLessonIds: vi.fn() }));
+vi.mock("@/lib/learner/lesson-progress", () => ({ getSavedLessonProgress: vi.fn() }));
 
 /** Some placeholder themes have no lessons, so they can never be completed. */
 const themesWithLessons = mockThemes.filter((theme) => mockLessons.some((lesson) => lesson.themeId === theme.id));
 
 function completed(...lessonIds: string[]) {
-  vi.mocked(getCompletedLessonIds).mockResolvedValue(new Set(lessonIds));
+  vi.mocked(getSavedLessonProgress).mockResolvedValue(
+    new Map(lessonIds.map((id) => [id, { attemptCount: 0, progress: 100, status: "completed" as const }])),
+  );
 }
 
 beforeEach(() => {

@@ -8,7 +8,7 @@ import { ExerciseStage, exerciseTypeLabels } from "@/components/learner/player/e
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import type { LessonType } from "@/lib/catalogue/types";
-import { completeLesson } from "@/lib/learner/actions";
+import { completeLesson, startLesson } from "@/lib/learner/actions";
 import {
   type ExerciseOutcomes,
   isLessonCompleted,
@@ -136,6 +136,21 @@ export function ExercisePlayer({
   const feedbackRef = useRef<HTMLDivElement>(null);
   const focusKey = `${position}:${retryCount}`;
   const previousFocusKey = useRef(focusKey);
+
+  // Record that the lesson has been started, once per visit. This is best effort: the lesson works the same if it
+  // fails, and the completion save below reports its own errors. The server ignores repeats and never takes a
+  // completed lesson back, so a learner who reviews a finished lesson keeps their completion.
+  const startedLessonId = useRef<string | null>(null);
+  const lessonIdToStart = exercises[0]?.lessonId;
+
+  useEffect(() => {
+    if (!lessonIdToStart || startedLessonId.current === lessonIdToStart) {
+      return;
+    }
+
+    startedLessonId.current = lessonIdToStart;
+    startLesson({ lessonId: lessonIdToStart }).catch(() => {});
+  }, [lessonIdToStart]);
 
   // Move focus to the heading when the learner advances or retries so keyboard and screen reader users keep their
   // place.
