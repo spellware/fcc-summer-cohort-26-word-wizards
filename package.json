@@ -29,7 +29,7 @@
     "test:e2e": "turbo test:e2e"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.12",
     "lefthook": "^2.1.12",
     "supabase": "^2.116.0",
     "turbo": "^2.10.12"
