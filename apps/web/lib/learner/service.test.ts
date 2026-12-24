@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockLessons } from "@/lib/catalogue/mock-data";
-import { getCompletedLessonIds } from "@/lib/learner/lesson-completion";
+import { getSavedLessonProgress } from "@/lib/learner/lesson-progress";
 
 import { mockLearnerOverview } from "./mock-data";
 import { getLearnerOverview } from "./service";
 
-vi.mock("@/lib/learner/lesson-completion", () => ({ getCompletedLessonIds: vi.fn() }));
+vi.mock("@/lib/learner/lesson-progress", () => ({ getSavedLessonProgress: vi.fn() }));
 
 function completed(...lessonIds: string[]) {
-  vi.mocked(getCompletedLessonIds).mockResolvedValue(new Set(lessonIds));
+  vi.mocked(getSavedLessonProgress).mockResolvedValue(
+    new Map(lessonIds.map((id) => [id, { attemptCount: 0, progress: 100, status: "completed" as const }])),
+  );
 }
 
 const availableLessonIds = ["animal-names", "animal-sounds", "describing-animals"];

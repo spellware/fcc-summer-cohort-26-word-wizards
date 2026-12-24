@@ -1,4 +1,4 @@
-import { getCompletedLessonIds } from "@/lib/learner/lesson-completion";
+import { getSavedLessonProgress } from "@/lib/learner/lesson-progress";
 
 import { mockCatalogues, mockLessonProgress, mockLessons, mockThemes } from "./mock-data";
 import { deriveThemeProgress } from "./progress";
@@ -45,9 +45,15 @@ export async function getLessonById(themeId: string, lessonId: string): Promise<
   return (await getLessonsByThemeId(themeId)).find((lesson) => lesson.id === lessonId) ?? null;
 }
 
+const statusRank: Record<LessonProgress["status"], number> = { completed: 2, in_progress: 1, not_started: 0 };
+
 /**
- * The one place a lesson's current state is decided: the seed fixture, overridden by the learner's completions.
- * Theme, catalogue and overview progress are all derived from this.
+ * The one place a lesson's current state is decided. Theme, catalogue and overview progress are all derived from it.
+ *
+ * It is the learner's saved progress, with the seed fixture as a floor: while the catalogue is mocked, the fixture
+ * stands in for work done before the learner arrived, so saved progress never shows a lesson as less far along than
+ * the fixture does. Opening a lesson the fixture already shows as completed does not turn it back into in progress.
+ * Once the catalogue is real and the fixture is gone, this is simply the saved progress.
  */
 export async function getLessonProgress(lessonId: string): Promise<LessonProgress> {
   const seed = mockLessonProgress.find((progress) => progress.lessonId === lessonId) ?? {
@@ -55,8 +61,17 @@ export async function getLessonProgress(lessonId: string): Promise<LessonProgres
     progress: 0,
     status: "not_started" as const,
   };
+  const saved = (await getSavedLessonProgress()).get(lessonId);
 
-  return (await getCompletedLessonIds()).has(lessonId) ? { ...seed, progress: 100, status: "completed" } : seed;
+  if (!saved) {
+    return seed;
+  }
+
+  const savedIsFurtherAlong =
+    statusRank[saved.status] > statusRank[seed.status] ||
+    (statusRank[saved.status] === statusRank[seed.status] && saved.progress >= seed.progress);
+
+  return savedIsFurtherAlong ? { ...saved, lessonId } : seed;
 }
 
 export async function getLearnerLessonsByThemeId(catalogueId: string, themeId: string): Promise<LearnerLesson[]> {
